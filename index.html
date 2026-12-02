@@ -5,31 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" id="theme-color" content="#f2f4f7">
     <title>JHSL 售票報名管理系統 - 會員中心</title>
     <link rel="icon" href="https://img.icons8.com/color/48/000000/ticket.png" type="image/x-icon">
     <script src="https://www.gstatic.com/firebasejs/9.1.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.1.1/firebase-database-compat.js"></script>
     <style>
+        /* 既定値（JS の applyTheme() が月ごとに上書き） */
         :root {
             --bg: #f2f4f7; --card: #ffffff; --line: #e6e9ee; --line-soft: #f0f2f5;
             --text: #1c1f25; --muted: #8b93a1; --faint: #c8cdd6;
-            --accent: #1f6feb; --j: #2e8b57; --s: #d94848; --c: #7a5af5;
+            --accent: #1f6feb; --on-accent: #ffffff; --j: #2e8b57; --s: #d94848; --c: #7a5af5;
             --heart: #e8608f; --racing: #d97316; --warn: #c2410c;
             --j-soft: #eaf5ee; --s-soft: #fdeded; --c-soft: #f1edff; --accent-soft: #e9f1fe;
-            --pred: #fdf0f0;
+            --pred: #fdf0f0; --glow: rgba(31,111,235,.12); --accent-ring: rgba(31,111,235,.45);
+            --scene-op: .22;
             --radius: 12px;
             --shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.05);
-        }
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --bg: #0e1014; --card: #171a20; --line: #272c35; --line-soft: #1f232b;
-                --text: #e7e9ee; --muted: #8b93a1; --faint: #4a515d;
-                --accent: #4c8dff; --j: #4cc38a; --s: #f0736a; --c: #9d86ff;
-                --heart: #f57fa8; --racing: #f0913f; --warn: #f0913f;
-                --j-soft: #16261d; --s-soft: #2a1919; --c-soft: #1e1a2e; --accent-soft: #14213a;
-                --pred: #241618;
-                --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
-            }
         }
 
         * { box-sizing: border-box; }
@@ -39,29 +31,28 @@
             margin: 0; background: var(--bg); color: var(--text);
             -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
             font-feature-settings: "tnum" 1;
+            transition: background-color .6s ease, color .6s ease;
+        }
+        body::before {
+            content: ""; position: fixed; left: 0; right: 0; top: 0; height: 320px;
+            background: radial-gradient(130% 100% at 50% -12%, var(--glow), transparent 72%);
+            pointer-events: none; z-index: 0;
         }
         button, input, select, textarea { font-family: inherit; color: var(--text); }
         input, select, textarea { font-size: 16px; }
 
-        /* ================= 登入介面 ================= */
-        #login-screen { position: fixed; inset: 0; background: #fff; color: #333; z-index: 10000; overflow-y: auto; }
-        .nav-bar { background: #fff; border-bottom: 2px solid #0056b3; padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; }
-        .logo { color: #0056b3; font-size: 16px; font-weight: 900; text-decoration: none; white-space: nowrap; }
-        .nav-links { font-size: 11px; color: #6c757d; display: flex; gap: 8px; flex-shrink: 0; }
-        .login-container { max-width: 380px; margin: 20px auto; padding: 20px; text-align: center; }
-        .login-title { font-size: 20px; font-weight: bold; margin-bottom: 25px; color: #333; }
-        #login-screen .field-label { display: block; text-align: left; font-size: 13px; color: #666; margin-bottom: 5px; margin-left: 2px; }
-        #login-screen .form-input { width: 100%; padding: 14px; border: 1px solid #ddd; border-radius: 6px; font-size: 16px; margin-bottom: 20px; outline: none; background: #fafafa; color: #333; }
-        #login-screen .primary-btn { width: 100%; padding: 15px; background: #0056b3; border: none; border-radius: 6px; color: #fff; font-size: 16px; font-weight: bold; }
-        .divider { border-top: 1px solid #eee; margin: 30px 0; position: relative; }
-        .divider::after { content: "快速登入 / 驗證"; position: absolute; top: -10px; left: 50%; transform: translateX(-50%); background: #fff; padding: 0 10px; font-size: 12px; color: #999; }
-        .social-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .social-btn { padding: 10px; border: 1px solid #eee; border-radius: 6px; font-size: 12px; color: #555; display: flex; align-items: center; justify-content: center; gap: 5px; background: #fff; }
+        /* ================= 演出レイヤー ================= */
+        #fx { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+        #scene {
+            position: fixed; right: 4px; bottom: calc(4px + env(safe-area-inset-bottom));
+            width: 150px; height: 96px; pointer-events: none; z-index: 30;
+            opacity: var(--scene-op); transition: opacity .5s ease;
+        }
 
         /* ================= 主程式 ================= */
-        #app { display: none; padding: 12px 12px calc(90px + env(safe-area-inset-bottom)); max-width: 500px; margin: auto; min-height: 100vh; }
+        #app { position: relative; z-index: 1; padding: 12px 12px calc(110px + env(safe-area-inset-bottom)); max-width: 500px; margin: auto; min-height: 100vh; }
 
-        .notice-bar { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; font-size: 13px; line-height: 1.75; display: none; box-shadow: var(--shadow); }
+        .notice-bar { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; font-size: 13px; line-height: 1.75; display: none; box-shadow: var(--shadow); transition: background-color .6s, border-color .6s; }
         .notice-row { display: flex; align-items: center; gap: 8px; }
         .notice-row + .notice-row { margin-top: 4px; }
         .notice-pill-ok { color: var(--j); font-weight: 600; }
@@ -69,15 +60,29 @@
         .notice-pred { color: var(--s); font-weight: 600; }
         .notice-ev { color: var(--muted); }
         .notice-ev b { color: var(--text); font-weight: 600; }
+        .notice-today { color: var(--accent); font-weight: 800; }
 
         .header { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 16px; }
+        .month-wrap { text-align: center; }
+        .month-wrap.flip { animation: titleIn .45s cubic-bezier(.2,.8,.2,1); }
         .month-label { font-size: 21px; font-weight: 800; letter-spacing: -0.4px; margin: 0; }
         .month-label small { font-size: 13px; font-weight: 600; color: var(--muted); margin-right: 6px; }
-        .btn-nav { background: var(--card); border: 1px solid var(--line); color: var(--muted); width: 34px; height: 34px; border-radius: 50%; font-size: 13px; display: flex; align-items: center; justify-content: center; }
-        .btn-nav:active { background: var(--accent-soft); color: var(--accent); }
+        .kigo {
+            font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+            font-size: 12px; color: var(--muted); letter-spacing: .2em;
+            margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 6px;
+        }
+        .kigo .kg-dot { opacity: .5; letter-spacing: 0; }
+        .seal {
+            display: inline-flex; width: 15px; height: 15px; border-radius: 3px;
+            background: #c0392b; color: #fff; font-size: 9px; letter-spacing: 0;
+            align-items: center; justify-content: center; transform: rotate(-5deg);
+        }
+        .btn-nav { background: var(--card); border: 1px solid var(--line); color: var(--muted); width: 34px; height: 34px; border-radius: 50%; font-size: 13px; display: flex; align-items: center; justify-content: center; transition: transform .12s; }
+        .btn-nav:active { background: var(--accent-soft); color: var(--accent); transform: scale(.9); }
 
         /* ---- 月曆 ---- */
-        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; touch-action: pan-y; }
         .weekday { text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; padding-bottom: 6px; }
         .weekday.wk-sun { color: var(--s); }
         .weekday.wk-sat { color: var(--accent); }
@@ -86,8 +91,9 @@
             min-height: 70px; border: 1px solid var(--line); border-radius: 10px;
             position: relative; padding: 5px 5px 4px; background: var(--card);
             display: flex; flex-direction: column; overflow: hidden;
-            transition: box-shadow .12s ease;
+            transition: box-shadow .12s ease, transform .12s ease;
         }
+        .day-cell:active { transform: scale(.95); }
         .pred-red { background: var(--pred); }
         .hi-red { border: 1.5px solid var(--s); }
         .hi-black { border: 1.5px solid var(--text); }
@@ -98,7 +104,8 @@
         .day-num { font-size: 13px; font-weight: 700; color: var(--text); }
         .day-cell.is-sun .day-num { color: var(--s); }
         .day-cell.is-sat .day-num { color: var(--accent); }
-        .day-cell.is-today .day-num { background: var(--accent); color: #fff; width: 21px; height: 21px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+        .day-cell.is-today .day-num { position: relative; background: var(--accent); color: var(--on-accent); width: 21px; height: 21px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+        .day-cell.is-today .day-num::after { content: ""; position: absolute; inset: 0; border-radius: 50%; animation: ring 2.6s ease-out infinite; }
         .ev-dot { font-size: 11px; line-height: 1; }
 
         .bars { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
@@ -113,8 +120,24 @@
         .pill-num.placebo { color: var(--s); opacity: .55; }
         .pill-ok { font-size: 11px; color: var(--j); font-weight: 900; }
 
+        /* 月送りアニメーション */
+        .calendar-grid.anim-l .day-cell { animation: cellL .46s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 9ms); }
+        .calendar-grid.anim-r .day-cell { animation: cellR .46s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 9ms); }
+        .calendar-grid.anim-in .day-cell { animation: cellIn .55s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 14ms); }
+        .sel-pop { animation: selPop .34s ease; }
+
+        @keyframes cellL { from { opacity: 0; transform: translateX(24px) scale(.96); } to { opacity: 1; transform: none; } }
+        @keyframes cellR { from { opacity: 0; transform: translateX(-24px) scale(.96); } to { opacity: 1; transform: none; } }
+        @keyframes cellIn { from { opacity: 0; transform: translateY(12px) scale(.95); } to { opacity: 1; transform: none; } }
+        @keyframes selPop { 0% { transform: scale(.9); } 60% { transform: scale(1.05); } 100% { transform: none; } }
+        @keyframes titleIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+        @keyframes ring { 0% { box-shadow: 0 0 0 0 var(--accent-ring); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+        @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+        @keyframes pop { 0% { transform: scale(.78); } 100% { transform: scale(1); } }
+
         /* ---- 詳細面板 ---- */
-        #details-panel { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 15px; box-shadow: var(--shadow); }
+        #details-panel { margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 15px; box-shadow: var(--shadow); transition: background-color .6s, border-color .6s; }
+        #details-panel.rise { animation: rise .4s cubic-bezier(.2,.8,.2,1); }
         .date-title { text-align: center; font-size: 17px; font-weight: 800; letter-spacing: -0.3px; margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
 
         .sec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; }
@@ -129,13 +152,14 @@
         .btn-add:active { border-color: var(--accent); color: var(--accent); }
 
         .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
-        .chip { font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--muted); }
-        .chip:active { background: var(--line-soft); }
+        .chip { font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--muted); transition: transform .1s; }
+        .chip:active { background: var(--line-soft); transform: scale(.94); }
         .chip.c-j:active { border-color: var(--j); color: var(--j); }
         .chip.c-c:active { border-color: var(--c); color: var(--c); }
         .chip.c-s:active { border-color: var(--s); color: var(--s); }
 
         .task-row { background: var(--line-soft); padding: 11px 12px; border-radius: 10px; margin-bottom: 8px; position: relative; border-left: 3px solid var(--faint); }
+        .task-row.new { animation: rise .3s cubic-bezier(.2,.8,.2,1); }
         .task-row.row-j { border-left-color: var(--j); }
         .task-row.row-c { border-left-color: var(--c); }
         .task-row.row-s { border-left-color: var(--s); }
@@ -166,72 +190,102 @@
         .active-black { border-color: var(--text); color: var(--text); background: var(--line-soft); }
         .active-business { border-color: var(--muted); background: var(--line-soft); }
         .active-racing { border-color: var(--racing); background: var(--s-soft); }
+        .pop { animation: pop .36s cubic-bezier(.3,1.7,.5,1); }
 
         .memo-in { width: 100%; min-height: 84px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--line-soft); font-size: 15px; outline: none; resize: vertical; }
-        .submit-btn { width: 100%; padding: 16px; background: var(--accent); border: none; border-radius: 12px; color: #fff; font-weight: 700; font-size: 16px; margin-top: 14px; }
+        .submit-btn { width: 100%; padding: 16px; background: var(--accent); border: none; border-radius: 12px; color: var(--on-accent); font-weight: 700; font-size: 16px; margin-top: 14px; transition: transform .12s, background-color .3s; }
+        .submit-btn:active { transform: scale(.98); }
+        .submit-btn.done { background: var(--j); color: #fff; }
         .link-btn { display: block; width: 100%; text-align: center; font-size: 13px; color: var(--muted); background: none; border: none; margin-top: 20px; font-weight: 600; }
+        .fx-btn { display: block; margin: 26px auto 0; font-size: 12px; color: var(--muted); background: var(--card); border: 1px solid var(--line); padding: 7px 15px; border-radius: 16px; font-weight: 600; }
 
         #today-btn {
             position: fixed; left: 50%; transform: translateX(-50%);
             bottom: calc(18px + env(safe-area-inset-bottom));
             background: var(--text); color: var(--bg); border: none;
             padding: 11px 22px; border-radius: 22px; font-size: 13px; font-weight: 700;
-            box-shadow: 0 4px 18px rgba(0,0,0,.22); z-index: 900; display: none;
+            box-shadow: 0 4px 18px rgba(0,0,0,.22); z-index: 900;
         }
+        #today-btn:active { transform: translateX(-50%) scale(.94); }
         #toast {
             position: fixed; left: 50%; transform: translate(-50%, 20px);
             bottom: calc(72px + env(safe-area-inset-bottom));
             background: rgba(28,31,37,.94); color: #fff; padding: 11px 20px;
-            border-radius: 12px; font-size: 13.5px; font-weight: 600;
+            border-radius: 12px; font-size: 13.5px; font-weight: 600; white-space: nowrap;
             opacity: 0; pointer-events: none; transition: .22s ease; z-index: 9000;
             -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
         }
         #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
         .full-screen { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 5000; overflow-y: auto; padding: calc(20px + env(safe-area-inset-top)) 15px calc(30px + env(safe-area-inset-bottom)); }
+        .full-screen.open { display: block; animation: rise .32s cubic-bezier(.2,.8,.2,1); }
         .fs-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
         .fs-title { margin: 0; font-size: 20px; font-weight: 800; }
         .fs-close { background: var(--card); border: 1px solid var(--line); width: 34px; height: 34px; border-radius: 50%; font-size: 16px; color: var(--muted); }
         .panel { background: var(--card); border: 1px solid var(--line); padding: 18px; border-radius: 16px; margin-bottom: 22px; box-shadow: var(--shadow); }
         .field-label { display: block; text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; margin: 0 0 6px 2px; }
         .form-input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 9px; margin-bottom: 16px; outline: none; background: var(--line-soft); }
-        .primary-btn { width: 100%; padding: 14px; background: var(--accent); border: none; border-radius: 10px; color: #fff; font-size: 15px; font-weight: 700; }
+        .primary-btn { width: 100%; padding: 14px; background: var(--accent); border: none; border-radius: 10px; color: var(--on-accent); font-size: 15px; font-weight: 700; }
         .event-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; position: relative; }
         .event-card strong { font-size: 15px; }
         .event-card small { color: var(--muted); font-size: 12px; }
         .btn-remove { position: absolute; bottom: 12px; right: 12px; border: 1px solid var(--line); background: none; color: var(--s); font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 7px; }
+
+        /* ---- 二人の儀式 ---- */
+        .couple { display: flex; justify-content: center; margin: 2px 0 10px; }
+        .couple-pill { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--card); border: 1px solid var(--line); padding: 5px 13px; border-radius: 16px; }
+        .couple-pill .cj { color: var(--j); } .couple-pill .cs { color: var(--s); }
+        .couple-pill .hb { color: var(--heart); display: inline-block; animation: beat 1.6s ease-in-out infinite; }
+        .couple-pill b { color: var(--text); }
+        .tg-mark { font-size: 10px; color: var(--heart); line-height: 1; }
+        @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.28); } 30% { transform: scale(1); } 45% { transform: scale(1.18); } }
+
+        #splash { position: fixed; inset: 0; z-index: 8000; display: none; align-items: center; justify-content: center; background: var(--bg); }
+        #splash.show { display: flex; animation: fadeIn .4s ease both; }
+        #splash.hide { animation: fadeOut .6s ease both; }
+        .sp-box { text-align: center; }
+        .sp-names { font-size: 44px; font-weight: 900; letter-spacing: .04em; }
+        .sp-names .cj { color: var(--j); } .sp-names .cs { color: var(--s); }
+        .sp-names .hb { color: var(--heart); display: inline-block; margin: 0 12px; animation: beat 1.4s ease-in-out infinite; }
+        .sp-days { margin-top: 14px; font-size: 15px; color: var(--muted); font-weight: 600; letter-spacing: .1em; }
+        .sp-days b { color: var(--text); font-size: 22px; margin: 0 4px; }
+        .sp-kigo { margin-top: 18px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 13px; color: var(--muted); letter-spacing: .3em; }
+        .sp-box > * { animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+        .sp-box > :nth-child(2) { animation-delay: .25s; } .sp-box > :nth-child(3) { animation-delay: .45s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+        /* ---- 小さなカエル（原創） ---- */
+        #frog { position: fixed; left: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); width: 52px; height: 46px; z-index: 35; cursor: pointer; transform-origin: 50% 100%; }
+        #frog svg { width: 100%; height: 100%; display: block; overflow: visible; }
+        #frog .lid { transform-origin: center; transform-box: fill-box; animation: blink 5s infinite; }
+        #frog.hop { animation: hop .55s cubic-bezier(.3,.7,.4,1); }
+        #frog-say { position: fixed; left: 54px; bottom: calc(52px + env(safe-area-inset-bottom)); z-index: 36; background: var(--card); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 12px; font-weight: 700; padding: 7px 11px; border-radius: 12px 12px 12px 3px; opacity: 0; transform: translateY(6px); transition: .25s ease; pointer-events: none; white-space: nowrap; }
+        #frog-say.show { opacity: 1; transform: none; }
+        @keyframes blink { 0%, 92%, 100% { transform: scaleY(0); } 95% { transform: scaleY(1); } }
+        @keyframes hop { 0% { transform: scale(1.1, .85); } 35% { transform: translateY(-26px) scale(.92, 1.08); } 70% { transform: translateY(0) scale(1.12, .86); } 100% { transform: none; } }
+
+        @media (prefers-reduced-motion: reduce) {
+            .calendar-grid .day-cell, #details-panel, .pop, .sel-pop, .task-row, .month-wrap, .full-screen { animation: none !important; }
+            .day-cell.is-today .day-num::after { animation: none; }
+        }
     </style>
 </head>
 <body>
 
-<div id="login-screen">
-    <div class="nav-bar">
-        <a href="#" class="logo">JHSL 售票系統</a>
-        <div class="nav-links"><span>購票流程</span><span>常見問題</span><span>會員中心</span></div>
-    </div>
-    <div class="login-container">
-        <div class="login-title">會員登入</div>
-        <div style="text-align:left;">
-            <label class="field-label">電子郵件 / 帳號</label>
-            <input type="text" class="form-input" placeholder="請輸入帳號">
-            <label class="field-label">密碼</label>
-            <input type="password" id="pwd" class="form-input" placeholder="請輸入密碼">
-        </div>
-        <button onclick="checkLogin()" class="primary-btn">確認登入</button>
-        <div class="divider"></div>
-        <div class="social-grid">
-            <div class="social-btn">f Facebook</div><div class="social-btn">G Google</div>
-            <div class="social-btn">𝕏 Twitter</div><div class="social-btn"> Apple</div>
-        </div>
-    </div>
-</div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<canvas id="scene" aria-hidden="true"></canvas>
 
 <div id="app">
+    <div class="couple"><span class="couple-pill" id="couple-pill"></span></div>
     <div id="anniv-notice" class="notice-bar"></div>
 
     <div class="header">
         <button onclick="changeMonth(-1)" class="btn-nav">◀</button>
-        <h3 id="month-display" class="month-label"></h3>
+        <div class="month-wrap" id="month-wrap">
+            <h3 id="month-display" class="month-label"></h3>
+            <div id="kigo" class="kigo"></div>
+        </div>
         <button onclick="changeMonth(1)" class="btn-nav">▶</button>
     </div>
 
@@ -276,21 +330,55 @@
         <div id="s-tasks" class="task-list"></div>
 
         <div class="btn-menu">
-            <button class="icon-btn" id="heart-btn" onclick="this.classList.toggle('active-heart')">💞</button>
-            <button class="icon-btn" id="red-btn" onclick="this.classList.toggle('active-red')">🟥</button>
-            <button class="icon-btn" id="rainbow-btn" onclick="this.classList.toggle('active-rainbow')">✈️</button>
-            <button class="icon-btn" id="black-btn" onclick="this.classList.toggle('active-black')">⬛</button>
-            <button class="icon-btn" id="business-btn" onclick="this.classList.toggle('active-business')">💼</button>
-            <button class="icon-btn" id="racing-btn" onclick="this.classList.toggle('active-racing')">🏎️</button>
+            <button class="icon-btn" id="heart-btn" onclick="tgl(this,'active-heart')">💞</button>
+            <button class="icon-btn" id="red-btn" onclick="tgl(this,'active-red')">🟥</button>
+            <button class="icon-btn" id="rainbow-btn" onclick="tgl(this,'active-rainbow')">✈️</button>
+            <button class="icon-btn" id="black-btn" onclick="tgl(this,'active-black')">⬛</button>
+            <button class="icon-btn" id="business-btn" onclick="tgl(this,'active-business')">💼</button>
+            <button class="icon-btn" id="racing-btn" onclick="tgl(this,'active-racing')">🏎️</button>
         </div>
 
         <textarea id="memo-input" class="memo-in" placeholder="📝 備考..."></textarea>
-        <button class="submit-btn" onclick="save()">日程を更新</button>
+        <button class="submit-btn" id="submit-btn" onclick="save()">日程を更新</button>
         <button class="link-btn" onclick="openFull('event')">🎫 重要予約・記念日の管理</button>
     </div>
+
+    <button class="fx-btn" id="fx-btn" onclick="cycleFx()">✦ 演出：全面</button>
 </div>
 
 <button id="today-btn" onclick="goToday()">今日へ</button>
+
+<div id="frog" onclick="frogTap()" aria-label="カエル">
+    <svg viewBox="0 0 52 46">
+        <ellipse cx="26" cy="44" rx="18" ry="2.2" fill="#000" opacity=".12"/>
+        <ellipse cx="11" cy="40" rx="7" ry="4" fill="#5fae55"/>
+        <ellipse cx="41" cy="40" rx="7" ry="4" fill="#5fae55"/>
+        <ellipse cx="26" cy="30" rx="19" ry="14" fill="#7cc46c"/>
+        <ellipse cx="26" cy="34" rx="11" ry="7.5" fill="#c9eab0"/>
+        <circle cx="15" cy="15" r="8" fill="#7cc46c"/>
+        <circle cx="37" cy="15" r="8" fill="#7cc46c"/>
+        <circle cx="15" cy="14.5" r="5" fill="#fff"/>
+        <circle cx="37" cy="14.5" r="5" fill="#fff"/>
+        <circle cx="16" cy="15.5" r="2.6" fill="#1c1f25"/>
+        <circle cx="36" cy="15.5" r="2.6" fill="#1c1f25"/>
+        <circle cx="17" cy="14.4" r=".9" fill="#fff"/>
+        <circle cx="37" cy="14.4" r=".9" fill="#fff"/>
+        <ellipse class="lid" cx="15" cy="14.5" rx="5.4" ry="5.4" fill="#7cc46c"/>
+        <ellipse class="lid" cx="37" cy="14.5" rx="5.4" ry="5.4" fill="#7cc46c"/>
+        <ellipse cx="13" cy="26" rx="3.2" ry="1.8" fill="#f2a3b3" opacity=".8"/>
+        <ellipse cx="39" cy="26" rx="3.2" ry="1.8" fill="#f2a3b3" opacity=".8"/>
+        <path d="M20 25 Q26 30 32 25" stroke="#2f5d2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    </svg>
+</div>
+<div id="frog-say"></div>
+
+<div id="splash" onclick="closeSplash()">
+    <div class="sp-box">
+        <div class="sp-names"><span class="cj">J</span><span class="hb">♥</span><span class="cs">S</span></div>
+        <div class="sp-days" id="sp-days"></div>
+        <div class="sp-kigo" id="sp-kigo"></div>
+    </div>
+</div>
 <div id="toast"></div>
 
 <div id="screen-event" class="full-screen">
@@ -321,10 +409,16 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     let curMonth = new Date(), selDate = "", cloudData = {}, eventData = {}, pillStart = "";
+    let popKey = "", themeMonth = 0;
+
+    // 二人の始まりの日（変更する場合はここだけ）
+    const TOGETHER = '2019-9-27';
+    function togetherDays(key) { return Math.round((toDate(key || todayKey()) - toDate(TOGETHER)) / 86400000) + 1; }
 
     const PACK_SIZE = 28;      // 1シート28錠
     const ACTIVE = 24;         // 実薬24錠（25〜28錠目はプラセボ）
     const WD = ['日','月','火','水','木','金','土'];
+    const TAU = Math.PI * 2;
 
     // 実データの高頻度予定から生成したクイック入力
     const CHIPS = {
@@ -333,26 +427,684 @@
         s: ['做臉', '整骨', '在宅', '新竹出差', '新營出差', '埔心出差', '台北出差']
     };
 
-    function toast(msg) {
+    const LS = {
+        get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    };
+
+    function toast(msg, ms) {
         const t = document.getElementById('toast');
         t.innerText = msg; t.classList.add('show');
-        clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800);
+        clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms || 1800);
     }
 
-    function checkLogin() {
-        if (document.getElementById('pwd').value === '20190927') {
-            document.getElementById('login-screen').style.display = 'none';
-            document.getElementById('app').style.display = 'block';
-            document.getElementById('today-btn').style.display = 'block';
-            renderChips();
-            startSync();
-        } else { alert('帳號或密碼錯誤'); }
+    /* =====================================================
+       月替わりテーマ（調達ツール集と同じ 12 か月構成）
+       ===================================================== */
+    const THEMES = {
+        1:  { nm: '睦月',   kg: '初雪',     bg: '#f2f5f8', ac: '#3d6fa3' },
+        2:  { nm: '如月',   kg: '梅一輪',   bg: '#f7f0ef', ac: '#b0414f' },
+        3:  { nm: '弥生',   kg: '若草',     bg: '#f1f4e6', ac: '#6a8f3c' },
+        4:  { nm: '卯月',   kg: '花霞',     bg: '#fbf1f3', ac: '#c25a7c' },
+        5:  { nm: '皐月',   kg: '五月雪',   bg: '#eef5ee', ac: '#2f7d5b' },
+        6:  { nm: '水無月', kg: '紫陽花',   bg: '#eef0f6', ac: '#6a5fa8' },
+        7:  { nm: '文月',   kg: '潮騒',     bg: '#eaf7fb', ac: '#0a8fb8' },
+        8:  { nm: '葉月',   kg: '遠花火',   bg: '#151a28', ac: '#f0a14a', dk: 1 },
+        9:  { nm: '長月',   kg: '月見',     bg: '#1c2233', ac: '#e8c66a', dk: 1 },
+        10: { nm: '神無月', kg: '紅葉',     bg: '#f7efe6', ac: '#b5562a' },
+        11: { nm: '霜月',   kg: '銀杏散る', bg: '#f6f1df', ac: '#b88a1a' },
+        12: { nm: '師走',   kg: '聖夜',     bg: '#141a26', ac: '#d9b45a', dk: 1 }
+    };
+    const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const mqCalm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    function hexRgb(h) { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); }
+    function mix(a, b, t) { const A = hexRgb(a), B = hexRgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+    function rgba(h, a) { const A = hexRgb(h); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; }
+    function lum(h) { const A = hexRgb(h); return (0.299 * A[0] + 0.587 * A[1] + 0.114 * A[2]) / 255; }
+
+    function applyTheme(mm) {
+        const T = THEMES[mm], dk = !!T.dk || mqDark.matches;
+        let v;
+        if (!dk) {
+            const card = mix('#ffffff', T.bg, .15);
+            v = {
+                bg: T.bg, card, line: mix(T.bg, '#4a5060', .13), 'line-soft': mix(card, T.bg, .92),
+                text: '#1c1f25', muted: mix('#8b93a1', T.ac, .18), faint: mix('#c8cdd6', T.bg, .3),
+                accent: T.ac, j: '#2e8b57', s: '#d94848', c: '#7a5af5',
+                heart: '#e8608f', racing: '#d97316', warn: '#c2410c',
+                'j-soft': mix(card, '#2e8b57', .1), 's-soft': mix(card, '#d94848', .08), 'c-soft': mix(card, '#7a5af5', .08),
+                pred: mix(card, '#d94848', .075),
+                shadow: '0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.05)'
+            };
+        } else {
+            const bg = T.dk ? T.bg : mix('#0e1014', T.ac, .07);
+            const card = mix(bg, '#ffffff', .055);
+            v = {
+                bg, card, line: mix(bg, '#ffffff', .13), 'line-soft': mix(bg, '#ffffff', .085),
+                text: '#e7e9ee', muted: '#8f97a5', faint: '#4a515d',
+                accent: T.dk ? T.ac : mix(T.ac, '#ffffff', .3), j: '#4cc38a', s: '#f0736a', c: '#9d86ff',
+                heart: '#f57fa8', racing: '#f0913f', warn: '#f0913f',
+                'j-soft': mix(card, '#4cc38a', .1), 's-soft': mix(card, '#f0736a', .1), 'c-soft': mix(card, '#9d86ff', .1),
+                pred: mix(card, '#f0736a', .12),
+                shadow: '0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3)'
+            };
+        }
+        v['accent-soft'] = mix(v.card, v.accent, dk ? .18 : .12);
+        v['on-accent'] = lum(v.accent) > .6 ? '#1c1f25' : '#ffffff';
+        v.glow = rgba(v.accent, dk ? .17 : .15);
+        v['accent-ring'] = rgba(v.accent, .45);
+        v['scene-op'] = dk ? '.32' : '.24';
+
+        const root = document.documentElement.style;
+        Object.keys(v).forEach(k => root.setProperty('--' + k, v[k]));
+        document.getElementById('theme-color').setAttribute('content', v.bg);
+        document.getElementById('kigo').innerHTML =
+            `<span>${T.nm}</span><span class="kg-dot">·</span><span>${T.kg}</span><span class="seal">${T.nm[0]}</span>`;
+
+        themeMonth = mm;
+        drawScene(mm, v.accent);
+        FX.setMonth(mm, dk);
+        syncFxUi();
+    }
+    if (mqDark.addEventListener) mqDark.addEventListener('change', () => applyTheme(themeMonth));
+    else if (mqDark.addListener) mqDark.addListener(() => applyTheme(themeMonth));
+
+    /* ---------- 形状（飄落物・剪紙で共用） ---------- */
+    function maplePath(c, s) {
+        c.beginPath();
+        for (let i = 0; i <= 96; i++) {
+            const ph = -Math.PI + i / 96 * TAU;
+            const k = Math.abs(Math.cos(2.5 * ph));
+            const r = s * (.3 + .7 * Math.pow(k, 3)) * (1 - .06 * Math.abs(Math.sin(ph * 15)));
+            const th = ph - Math.PI / 2, X = r * Math.cos(th), Y = r * Math.sin(th);
+            i ? c.lineTo(X, Y) : c.moveTo(X, Y);
+        }
+        c.closePath();
+    }
+    function ginkgoPath(c, s) {
+        c.beginPath();
+        c.moveTo(0, s * .55);
+        c.quadraticCurveTo(-s * .25, 0, -s, -s * .35);
+        c.quadraticCurveTo(-s * .55, -s * 1.05, -s * .07, -s * .74);
+        c.lineTo(0, -s * .5);
+        c.lineTo(s * .07, -s * .74);
+        c.quadraticCurveTo(s * .55, -s * 1.05, s, -s * .35);
+        c.quadraticCurveTo(s * .25, 0, 0, s * .55);
+        c.closePath();
+    }
+    function sakuraPath(c, s) {
+        c.beginPath();
+        c.moveTo(0, s);
+        c.quadraticCurveTo(-s * .95, s * .1, -s * .38, -s * .85);
+        c.lineTo(0, -s * .55);
+        c.lineTo(s * .38, -s * .85);
+        c.quadraticCurveTo(s * .95, s * .1, 0, s);
+        c.closePath();
+    }
+    function heartPath(c, s) {
+        c.beginPath();
+        c.moveTo(0, s * .9);
+        c.bezierCurveTo(-s * 1.25, 0, -s * .55, -s * .98, 0, -s * .34);
+        c.bezierCurveTo(s * .55, -s * .98, s * 1.25, 0, 0, s * .9);
+        c.closePath();
+    }
+
+    /* =====================================================
+       飄落エンジン（canvas 1 枚・クリック透過・非表示時停止）
+       ===================================================== */
+    const FX = (() => {
+        const cv = document.getElementById('fx'), x = cv.getContext('2d');
+        const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+        let W = 0, H = 0, D = 1, parts = [], sparks = [], pend = [], m = 1, dark = false, mode = 'full';
+        let raf = 0, last = 0, clock = 0, gust = 0, gustTo = 0, gustEnd = 0, gustNext = 4, fwNext = 1;
+
+        const SPEC = {
+            1: { n: 46, t: 'snow' },   2: { n: 28, t: 'plum' },    3: { n: 24, t: 'leaf' },
+            4: { n: 40, t: 'sakura', gust: 1 }, 5: { n: 22, t: 'tung' }, 6: { n: 70, t: 'rain' },
+            7: { n: 24, t: 'bubble' }, 8: { n: 22, t: 'star' },    9: { n: 26, t: 'firefly' },
+            10: { n: 28, t: 'maple', gust: 1 }, 11: { n: 28, t: 'ginkgo', gust: 1 }, 12: { n: 44, t: 'bokeh' }
+        };
+        const COL = {
+            plum: ['#d9667a', '#e88a9a', '#c94a62', '#f2b8c2'],
+            leaf: ['#8fb35a', '#a8c76f', '#6a8f3c', '#b9d48a'],
+            sakura: ['#f4b6c6', '#efa0b6', '#f8cad6', '#e88aa6'],
+            maple: ['#c8442a', '#e0702e', '#e9a23b', '#b5362a'],
+            ginkgo: ['#e6b422', '#f0c94a', '#d9a514', '#f3d36b'],
+            hyd: ['#8a7fd0', '#6f9fe0', '#b48ad8', '#9db7f0'],
+            fw: ['#f0a14a', '#ffd36e', '#ff6f7d', '#7fd4ff', '#b99cff', '#9cf0b0', '#ffffff'],
+            heart: ['#e8608f', '#f57fa8', '#ff9fbf', '#d94870', '#ffc2d4']
+        };
+        const BURST_T = { snow: 'snow', plum: 'plum', leaf: 'leaf', sakura: 'sakura', tung: 'tung', rain: 'hyd',
+                          bubble: 'bubble', star: 'dot', firefly: 'dot', maple: 'maple', ginkgo: 'ginkgo', bokeh: 'snow' };
+
+        function colFor(t) {
+            switch (t) {
+                case 'snow': return dark ? '#ffffff' : '#8fb0d4';
+                case 'dot': return m === 9 ? '#ffe9a0' : '#ffffff';
+                case 'heart': return pick(COL.heart);
+                default: return COL[t] ? pick(COL[t]) : '#ffffff';
+            }
+        }
+        function yMax() { return mode === 'top' ? H * .3 : H; }
+        function count() { const k = Math.max(.6, Math.min(1.5, (W * H) / (390 * 800))); return Math.round(SPEC[m].n * k); }
+
+        function size() {
+            D = Math.min(2, window.devicePixelRatio || 1);
+            W = window.innerWidth; H = window.innerHeight;
+            cv.width = W * D; cv.height = H * D;
+            cv.style.width = W + 'px'; cv.style.height = H + 'px';
+        }
+        function seed() {
+            parts = [];
+            if (mode === 'off') return;
+            const n = count();
+            for (let i = 0; i < n; i++) parts.push(spawn({}, true));
+        }
+        function spawn(p, init) {
+            const t = SPEC[m].t, ym = yMax();
+            p.t = t; p.x = R(-10, W + 10); p.y = init ? R(-20, ym) : R(-50, -12);
+            p.ph = R(0, TAU); p.w = R(.6, 1.6); p.r = R(0, TAU); p.vr = R(-1.2, 1.2); p.gk = R(.6, 1.2); p.a = R(.55, .9);
+            switch (t) {
+                case 'snow':   p.s = R(1.4, 4.2); p.vy = R(18, 46); p.vx = R(-6, 6); p.sw = R(6, 16); p.c = colFor('snow'); break;
+                case 'plum':   p.s = R(4, 7); p.vy = R(22, 40); p.vx = R(-8, 8); p.sw = R(10, 22); p.c = colFor('plum'); break;
+                case 'leaf':   p.s = R(5, 9); p.vy = R(24, 42); p.vx = R(8, 24); p.sw = R(8, 18); p.c = colFor('leaf'); break;
+                case 'sakura': p.s = R(4.5, 7.5); p.vy = R(26, 48); p.vx = R(6, 22); p.sw = R(12, 28); p.c = colFor('sakura'); break;
+                case 'tung':   p.s = R(5, 8); p.vy = R(30, 52); p.vx = R(-6, 6); p.sw = R(6, 14); p.vr = R(-2.4, 2.4); break;
+                case 'rain':
+                    if (Math.random() < .07) { p.t = 'hyd'; p.s = R(4, 6); p.vy = R(40, 60); p.vx = R(-6, 6); p.sw = R(8, 16); p.c = colFor('hyd'); }
+                    else { p.s = R(10, 22); p.vy = R(380, 560); p.vx = -55; p.sw = 0; p.a = R(.22, .45); }
+                    break;
+                case 'bubble': p.s = R(3, 9); p.vy = -R(20, 46); p.vx = R(-4, 4); p.sw = R(6, 14); p.y = init ? R(0, ym) : ym + R(10, 40); p.a = R(.4, .75); break;
+                case 'star':   p.s = R(.7, 1.7); p.vy = 0; p.vx = 0; p.sw = 0; p.y = R(0, ym * .6); p.w = R(1, 3); break;
+                case 'firefly':p.s = R(1.6, 3); p.vy = R(-8, 8); p.vx = R(-10, 10); p.sw = R(6, 14); p.w = R(.8, 2.2); p.y = R(0, ym); break;
+                case 'maple':  p.s = R(6, 10); p.vy = R(26, 46); p.vx = R(4, 18); p.sw = R(12, 26); p.c = colFor('maple'); break;
+                case 'ginkgo': p.s = R(5, 8.5); p.vy = R(24, 44); p.vx = R(2, 14); p.sw = R(14, 30); p.c = colFor('ginkgo'); break;
+                case 'bokeh':
+                    if (Math.random() < .35) { p.s = R(6, 16); p.c = pick(['#ffffff', '#f3d27a', '#e9897e']); p.a = R(.12, .28); p.vy = R(8, 18); }
+                    else { p.t = 'snow'; p.s = R(1.2, 3.4); p.c = '#ffffff'; p.vy = R(16, 38); }
+                    p.vx = R(-5, 5); p.sw = R(6, 14); break;
+            }
+            return p;
+        }
+
+        function firework(cx, cy, big) {
+            big = big || 1;
+            const c1 = pick(COL.fw), c2 = Math.random() < .45 ? pick(COL.fw) : c1;
+            const n = Math.round(64 * big);
+            for (let i = 0; i < n; i++) {
+                const a = i / n * TAU + R(-.05, .05), sp = R(.55, 1) * R(110, 170) * big;
+                const life = R(1.3, 2.1);
+                sparks.push({ t: 'dot', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 70, drag: 1.4,
+                              life, max: life, c: i % 2 ? c1 : c2, s: R(1, 1.8), r: 0, vr: 0, glow: 1 });
+            }
+            sparks.push({ t: 'flash', x: cx, y: cy, vx: 0, vy: 0, g: 0, drag: 0, life: .28, max: .28, c: c1, s: 30 * big, r: 0, vr: 0 });
+            kick();
+        }
+
+        function update(dt) {
+            const ym = yMax(), sp = SPEC[m];
+            if (sp.gust && mode !== 'off') {
+                if (clock > gustNext) { gustTo = R(50, 110); gustEnd = clock + R(1.5, 2.6); gustNext = clock + R(8, 15); }
+                if (clock > gustEnd) gustTo = 0;
+            } else gustTo = 0;
+            gust += (gustTo - gust) * Math.min(1, dt * 1.5);
+
+            for (const p of parts) {
+                p.ph += dt * p.w;
+                if (p.t === 'star') continue;
+                if (p.t === 'firefly') {
+                    p.x += (p.vx + Math.sin(p.ph) * p.sw) * dt;
+                    p.y += (p.vy + Math.cos(p.ph * .7) * p.sw * .6) * dt;
+                    if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10;
+                    if (p.y < -10) p.y = ym; if (p.y > ym + 10) p.y = 0;
+                    continue;
+                }
+                p.x += (p.vx + Math.sin(p.ph) * p.sw + gust * p.gk) * dt;
+                p.y += p.vy * dt;
+                p.r += p.vr * dt;
+                if ((p.vy > 0 && p.y > ym + 20) || (p.vy < 0 && p.y < -20) || p.x > W + 40 || p.x < -60) spawn(p, false);
+            }
+
+            if (m === 8 && mode !== 'off' && clock > fwNext) {
+                const top = mode === 'top';
+                firework(R(W * .15, W * .85), R(H * .06, top ? H * .16 : H * .34), top ? .7 : R(.8, 1.1));
+                if (Math.random() < .45) pend.push(clock + R(.2, .5));
+                if (Math.random() < .2) pend.push(clock + R(.6, .9));
+                fwNext = clock + R(1.3, 2.8);
+            }
+            for (let i = pend.length - 1; i >= 0; i--) {
+                if (clock > pend[i]) { pend.splice(i, 1); firework(R(W * .12, W * .88), R(H * .06, mode === 'top' ? H * .16 : H * .3), R(.6, .9)); }
+            }
+
+            for (let i = sparks.length - 1; i >= 0; i--) {
+                const s = sparks[i];
+                s.life -= dt;
+                if (s.life <= 0) { sparks.splice(i, 1); continue; }
+                const k = 1 - Math.min(.9, dt * s.drag);
+                s.vx *= k; s.vy = s.vy * k + s.g * dt;
+                s.x += s.vx * dt; s.y += s.vy * dt; s.r += s.vr * dt;
+                if (s.ph !== undefined) s.ph += dt * 4;
+            }
+        }
+
+        function shape(p, a) {
+            if (a <= .01) return;
+            x.save();
+            x.globalAlpha = Math.min(1, a);
+            x.translate(p.x, p.y);
+            x.fillStyle = p.c || '#ffffff';
+            switch (p.t) {
+                case 'snow':
+                    if (p.s > 3.1) {
+                        x.rotate(p.r); x.strokeStyle = p.c; x.lineWidth = .9; x.beginPath();
+                        for (let i = 0; i < 6; i++) {
+                            const an = i * TAU / 6, ex = Math.cos(an) * p.s * 1.3, ey = Math.sin(an) * p.s * 1.3;
+                            x.moveTo(0, 0); x.lineTo(ex, ey);
+                            x.moveTo(ex * .55 + Math.cos(an + .9) * p.s * .4, ey * .55 + Math.sin(an + .9) * p.s * .4);
+                            x.lineTo(ex * .55, ey * .55);
+                            x.lineTo(ex * .55 + Math.cos(an - .9) * p.s * .4, ey * .55 + Math.sin(an - .9) * p.s * .4);
+                        }
+                        x.stroke();
+                    } else { x.beginPath(); x.arc(0, 0, p.s, 0, TAU); x.fill(); }
+                    break;
+                case 'dot':
+                    x.globalAlpha = Math.min(1, a) * .25; x.beginPath(); x.arc(0, 0, p.s * 2.6, 0, TAU); x.fill();
+                    x.globalAlpha = Math.min(1, a); x.beginPath(); x.arc(0, 0, p.s, 0, TAU); x.fill();
+                    break;
+                case 'flash': {
+                    const g = x.createRadialGradient(0, 0, 0, 0, 0, p.s);
+                    g.addColorStop(0, rgba(p.c, .9)); g.addColorStop(1, rgba(p.c, 0));
+                    x.fillStyle = g; x.beginPath(); x.arc(0, 0, p.s, 0, TAU); x.fill();
+                    break;
+                }
+                case 'plum':
+                    x.rotate(p.r);
+                    for (let i = 0; i < 5; i++) { const an = i * TAU / 5; x.beginPath(); x.arc(Math.cos(an) * p.s * .5, Math.sin(an) * p.s * .5, p.s * .44, 0, TAU); x.fill(); }
+                    x.fillStyle = '#f6d36b'; x.beginPath(); x.arc(0, 0, p.s * .22, 0, TAU); x.fill();
+                    break;
+                case 'leaf':
+                    x.rotate(p.r); x.scale(1, .55 + .45 * Math.cos(p.ph * 1.3));
+                    x.beginPath(); x.moveTo(0, -p.s); x.quadraticCurveTo(p.s * .7, 0, 0, p.s); x.quadraticCurveTo(-p.s * .7, 0, 0, -p.s); x.fill();
+                    break;
+                case 'sakura':
+                    x.rotate(p.r); x.scale(.25 + .75 * Math.abs(Math.cos(p.ph * 1.4)), 1);
+                    sakuraPath(x, p.s); x.fill();
+                    break;
+                case 'tung':
+                    x.rotate(p.r); x.fillStyle = '#ffffff'; x.strokeStyle = dark ? 'rgba(255,255,255,.5)' : 'rgba(47,125,91,.45)'; x.lineWidth = .7;
+                    for (let i = 0; i < 5; i++) { x.save(); x.rotate(i * TAU / 5); x.beginPath(); x.ellipse(0, -p.s * .55, p.s * .32, p.s * .55, 0, 0, TAU); x.fill(); x.stroke(); x.restore(); }
+                    x.fillStyle = '#d9677e'; x.beginPath(); x.arc(0, 0, p.s * .18, 0, TAU); x.fill();
+                    break;
+                case 'rain':
+                    x.strokeStyle = dark ? '#c8d2ff' : '#6a6fb0'; x.lineWidth = 1;
+                    x.beginPath(); x.moveTo(0, 0); x.lineTo(-p.s * .12, p.s); x.stroke();
+                    break;
+                case 'hyd':
+                    x.rotate(p.r);
+                    for (let i = 0; i < 4; i++) { const an = i * TAU / 4; x.beginPath(); x.arc(Math.cos(an) * p.s * .45, Math.sin(an) * p.s * .45, p.s * .42, 0, TAU); x.fill(); }
+                    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(0, 0, p.s * .12, 0, TAU); x.fill();
+                    break;
+                case 'bubble':
+                    x.strokeStyle = dark ? '#bfefff' : '#0a8fb8'; x.lineWidth = 1;
+                    x.beginPath(); x.arc(0, 0, p.s, 0, TAU); x.stroke();
+                    x.beginPath(); x.arc(0, 0, p.s * .65, -2.4, -1.5); x.stroke();
+                    break;
+                case 'star':
+                    x.globalAlpha = Math.min(1, a) * (.35 + .65 * Math.abs(Math.sin(p.ph)));
+                    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(0, 0, p.s, 0, TAU); x.fill();
+                    break;
+                case 'firefly': {
+                    const bl = Math.pow(Math.max(0, Math.sin(p.ph * 1.3)), 2);
+                    if (bl < .02) break;
+                    const g = x.createRadialGradient(0, 0, 0, 0, 0, p.s * 5);
+                    g.addColorStop(0, 'rgba(255,236,160,' + (.9 * bl) + ')'); g.addColorStop(1, 'rgba(255,236,160,0)');
+                    x.fillStyle = g; x.beginPath(); x.arc(0, 0, p.s * 5, 0, TAU); x.fill();
+                    x.fillStyle = 'rgba(255,250,220,' + bl + ')'; x.beginPath(); x.arc(0, 0, p.s * .7, 0, TAU); x.fill();
+                    break;
+                }
+                case 'maple':
+                    x.rotate(p.r); x.scale(.4 + .6 * Math.abs(Math.cos(p.ph * 1.1)), 1);
+                    maplePath(x, p.s); x.fill();
+                    x.strokeStyle = p.c; x.lineWidth = 1; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, p.s * 1.05); x.stroke();
+                    break;
+                case 'ginkgo':
+                    x.rotate(p.r + Math.sin(p.ph) * .6);
+                    ginkgoPath(x, p.s); x.fill();
+                    x.strokeStyle = p.c; x.lineWidth = 1; x.beginPath(); x.moveTo(0, p.s * .5); x.lineTo(0, p.s * 1.1); x.stroke();
+                    break;
+                case 'bokeh': {
+                    const g = x.createRadialGradient(0, 0, 0, 0, 0, p.s);
+                    g.addColorStop(0, rgba(p.c, 1)); g.addColorStop(.7, rgba(p.c, .5)); g.addColorStop(1, rgba(p.c, 0));
+                    x.fillStyle = g; x.beginPath(); x.arc(0, 0, p.s, 0, TAU); x.fill();
+                    break;
+                }
+                case 'heart':
+                    x.rotate(p.r * .3); heartPath(x, p.s); x.fill();
+                    break;
+            }
+            x.restore();
+        }
+
+        function draw() {
+            x.setTransform(D, 0, 0, D, 0, 0);
+            x.clearRect(0, 0, W, H);
+            const ym = yMax(), top = mode === 'top';
+            for (const p of parts) {
+                let a = p.a;
+                if (top) a *= Math.max(0, Math.min(1, (ym - p.y) / (ym * .5)));
+                shape(p, a);
+            }
+            if (m === 8 || m === 12) x.globalCompositeOperation = 'lighter';
+            for (const s of sparks) {
+                const a = Math.min(1, s.life / s.max * 1.5);
+                if (s.t === 'dot' && s.glow) {
+                    x.save(); x.globalAlpha = a; x.fillStyle = s.c;
+                    x.beginPath(); x.arc(s.x, s.y, s.s, 0, TAU); x.fill();
+                    x.globalAlpha = a * .22; x.beginPath(); x.arc(s.x, s.y, s.s * 2.8, 0, TAU); x.fill();
+                    x.restore();
+                } else shape(s, a);
+            }
+            x.globalCompositeOperation = 'source-over';
+        }
+
+        function loop(ts) {
+            const dt = Math.min(.05, Math.max(0, (ts - last) / 1000));
+            last = ts; clock += dt;
+            update(dt); draw();
+            if (mode === 'off' && !sparks.length) { x.setTransform(D, 0, 0, D, 0, 0); x.clearRect(0, 0, W, H); raf = 0; return; }
+            raf = requestAnimationFrame(loop);
+        }
+        function kick() {
+            if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else kick();
+        });
+        let rzT = 0;
+        window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { size(); seed(); kick(); }, 150); });
+        size();
+
+        return {
+            setMonth(mm, dk) { m = mm; dark = dk; pend = []; fwNext = clock + .6; seed(); kick(); },
+            setMode(md) { mode = md; seed(); kick(); },
+            mode() { return mode; },
+            // 要素の中心から当月の形を弾けさせる
+            burstAt(el, kind) {
+                const r = el.getBoundingClientRect();
+                this.burst(r.left + r.width / 2, r.top + r.height / 2, kind);
+            },
+            burst(cx, cy, kind) {
+                if (mode === 'off' && kind !== 'heart') return;
+                if (!kind && m === 8) { firework(cx, cy, .6); return; }
+                const t = kind || BURST_T[SPEC[m].t];
+                for (let i = 0; i < 18; i++) {
+                    const an = -Math.PI / 2 + R(-1.35, 1.35), sp = R(120, 270), life = R(1, 1.6);
+                    sparks.push({ t, x: cx, y: cy, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, g: 320, drag: 1.3,
+                                  life, max: life, c: colFor(t), s: t === 'dot' ? R(1.2, 2.2) : R(4, 7.5),
+                                  r: R(0, TAU), vr: R(-6, 6), ph: R(0, TAU), glow: t === 'dot' ? 1 : 0 });
+                }
+                kick();
+            },
+            // 記念日当日：ハートが下から舞い上がる
+            hearts() {
+                for (let i = 0; i < 40; i++) {
+                    const life = R(2.2, 3.2);
+                    sparks.push({ t: 'heart', x: R(W * .08, W * .92), y: H + R(0, 80), vx: R(-30, 30), vy: -R(300, 520),
+                                  g: 210, drag: .6, life, max: life, c: colFor('heart'), s: R(5, 10), r: R(-1, 1), vr: R(-1.5, 1.5) });
+                }
+                kick();
+            }
+        };
+    })();
+
+    /* ---------- 剪紙（右下・当月の強調色の淡い切り絵） ---------- */
+    function drawScene(mm, col) {
+        const e = document.getElementById('scene'), d = Math.min(2, window.devicePixelRatio || 1);
+        e.width = 150 * d; e.height = 96 * d;
+        const y = e.getContext('2d');
+        y.setTransform(d * .75, 0, 0, d * .75, 0, 0);
+        y.clearRect(0, 0, 200, 128);
+        y.fillStyle = col; y.strokeStyle = col; y.lineCap = 'round'; y.lineJoin = 'round';
+        const C = (cx, cy, r) => { y.beginPath(); y.arc(cx, cy, r, 0, TAU); y.fill(); };
+        const cut = f => { y.save(); y.globalCompositeOperation = 'destination-out'; y.fillStyle = '#000'; y.strokeStyle = '#000'; f(); y.restore(); };
+        const at = (cx, cy, rot, sc, f) => { y.save(); y.translate(cx, cy); y.rotate(rot); y.scale(sc, sc); f(); y.restore(); };
+        const branch = (p, w) => { y.lineWidth = w; y.beginPath(); y.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 4) y.quadraticCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3]); y.stroke(); };
+        const flower = (cx, cy, r, petal) => { for (let i = 0; i < 5; i++) at(cx, cy, i * TAU / 5 + .3, 1, () => petal(r)); };
+        const roundPetal = r => { y.beginPath(); y.arc(0, -r * .55, r * .48, 0, TAU); y.fill(); };
+        const sakPetal = r => { y.save(); y.translate(0, -r * .5); y.scale(.75, .55); sakuraPath(y, r); y.fill(); y.restore(); };
+        const longPetal = r => { y.beginPath(); y.ellipse(0, -r * .55, r * .3, r * .55, 0, 0, TAU); y.fill(); };
+
+        switch (mm) {
+            case 1: // 雪だるま
+                C(160, 100, 24); C(160, 64, 16);
+                y.fillRect(145, 76, 30, 6); y.fillRect(167, 80, 6, 14);
+                y.fillRect(147, 46, 26, 4); y.fillRect(151, 30, 18, 17);
+                branch([138, 94, 128, 88, 116, 78], 2.4); branch([182, 94, 192, 88, 198, 80], 2.4);
+                cut(() => { C(154, 61, 2); C(166, 61, 2); C(160, 93, 2.4); C(160, 106, 2.4); y.fillRect(143, 75, 34, 1.2); y.fillRect(147, 44.6, 26, 1.2); });
+                C(118, 40, 2); C(132, 20, 1.6); C(190, 22, 1.8); C(108, 64, 1.4);
+                break;
+            case 2: // 梅の枝
+                branch([200, 20, 170, 40, 140, 58, 112, 76, 86, 96], 5);
+                branch([150, 52, 146, 32, 132, 22], 2.4); branch([118, 72, 128, 96, 114, 114], 2.4);
+                [[132, 22, 11], [152, 60, 10], [108, 80, 11], [116, 112, 9], [178, 34, 10]].forEach(f => flower(f[0], f[1], f[2], roundPetal));
+                cut(() => [[132, 22], [152, 60], [108, 80], [116, 112], [178, 34]].forEach(f => C(f[0], f[1], 2.6)));
+                C(92, 92, 3.5); C(196, 26, 3);
+                break;
+            case 3: // 若草
+                for (let i = 0; i < 15; i++) {
+                    const bx = 66 + i * 9 + (i * 7 % 5), h = 34 + (i * 37 % 52), lean = ((i * 13) % 7 - 3) * 6;
+                    y.beginPath(); y.moveTo(bx - 3, 128);
+                    y.quadraticCurveTo(bx - 2 + lean * .3, 128 - h * .6, bx + lean, 128 - h);
+                    y.quadraticCurveTo(bx + 2 + lean * .3, 128 - h * .6, bx + 3, 128);
+                    y.fill();
+                }
+                break;
+            case 4: // 桜の枝
+                branch([200, 16, 168, 34, 140, 54, 112, 74, 90, 100], 5);
+                branch([160, 40, 166, 62, 154, 80], 2.4); branch([124, 66, 110, 50, 96, 46], 2.2);
+                [[96, 46, 12], [152, 82, 11], [138, 40, 10], [104, 92, 11], [182, 26, 10], [124, 112, 9]].forEach(f => flower(f[0], f[1], f[2], sakPetal));
+                cut(() => [[96, 46], [152, 82], [138, 40], [104, 92], [182, 26], [124, 112]].forEach(f => C(f[0], f[1], 2.4)));
+                at(72, 70, .6, 1, () => { sakuraPath(y, 4); y.fill(); }); at(80, 110, -.8, 1, () => { sakuraPath(y, 3.5); y.fill(); });
+                break;
+            case 5: // 油桐花
+                branch([200, 24, 170, 44, 140, 60, 116, 74, 94, 98], 4.5);
+                [[176, 52, .9], [128, 80, -.6], [150, 40, 2.4]].forEach(l => at(l[0], l[1], l[2], 1, () => { y.beginPath(); y.ellipse(0, 0, 9, 19, 0, 0, TAU); y.fill(); }));
+                cut(() => [[176, 52, .9], [128, 80, -.6], [150, 40, 2.4]].forEach(l => at(l[0], l[1], l[2], 1, () => y.fillRect(-.6, -15, 1.2, 30))));
+                [[112, 60, 11], [96, 100, 10], [140, 104, 10], [188, 36, 9]].forEach(f => flower(f[0], f[1], f[2], longPetal));
+                cut(() => [[112, 60], [96, 100], [140, 104], [188, 36]].forEach(f => C(f[0], f[1], 2.6)));
+                break;
+            case 6: { // 紫陽花
+                at(122, 104, -.9, 1, () => { y.beginPath(); y.ellipse(0, 0, 10, 22, 0, 0, TAU); y.fill(); });
+                at(178, 106, .9, 1, () => { y.beginPath(); y.ellipse(0, 0, 10, 22, 0, 0, TAU); y.fill(); });
+                cut(() => { at(122, 104, -.9, 1, () => y.fillRect(-.6, -18, 1.2, 36)); at(178, 106, .9, 1, () => y.fillRect(-.6, -18, 1.2, 36)); });
+                const pts = [[150, 76]];
+                for (let i = 0; i < 6; i++) pts.push([150 + Math.cos(i * TAU / 6) * 12, 76 + Math.sin(i * TAU / 6) * 12]);
+                for (let i = 0; i < 11; i++) pts.push([150 + Math.cos(i * TAU / 11 + .2) * 24, 76 + Math.sin(i * TAU / 11 + .2) * 22]);
+                pts.forEach(p => { for (let k = 0; k < 4; k++) C(p[0] + Math.cos(k * TAU / 4 + .4) * 3.6, p[1] + Math.sin(k * TAU / 4 + .4) * 3.6, 3.4); });
+                cut(() => pts.forEach(p => C(p[0], p[1], 1.1)));
+                break;
+            }
+            case 7: // 灯台と波
+                y.beginPath(); y.moveTo(151, 104); y.lineTo(155, 44); y.lineTo(169, 44); y.lineTo(173, 104); y.closePath(); y.fill();
+                y.fillRect(150, 38, 24, 6); y.fillRect(155, 26, 14, 12);
+                y.beginPath(); y.moveTo(152, 26); y.lineTo(162, 14); y.lineTo(172, 26); y.closePath(); y.fill();
+                cut(() => { y.fillRect(150, 62, 26, 6); y.fillRect(149, 84, 28, 6); y.fillRect(158, 29, 8, 7); });
+                y.lineWidth = 1.3; y.beginPath(); y.moveTo(152, 32); y.lineTo(112, 20); y.moveTo(152, 32); y.lineTo(112, 42); y.stroke();
+                y.beginPath(); y.moveTo(60, 128);
+                for (let wx = 60; wx < 200; wx += 20) y.quadraticCurveTo(wx + 10, 104, wx + 20, 114);
+                y.lineTo(200, 128); y.closePath(); y.fill();
+                cut(() => { y.lineWidth = 1.4; y.beginPath(); y.moveTo(60, 121); for (let wx = 60; wx < 200; wx += 20) y.quadraticCurveTo(wx + 10, 110, wx + 20, 121); y.stroke(); });
+                break;
+            case 8: { // 遠花火
+                const fw = (cx, cy, r, n) => {
+                    y.lineWidth = 1.5;
+                    for (let i = 0; i < n; i++) {
+                        const a = i / n * TAU;
+                        y.beginPath(); y.moveTo(cx + Math.cos(a) * r * .2, cy + Math.sin(a) * r * .2); y.lineTo(cx + Math.cos(a) * r * .9, cy + Math.sin(a) * r * .9); y.stroke();
+                        C(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.7);
+                    }
+                    C(cx, cy, 2.4);
+                };
+                fw(144, 46, 34, 24); fw(84, 66, 20, 16);
+                [[70, 112, 50], [128, 112, 70], [90, 118, 90], [150, 124, 46], [64, 124, 70]].forEach(l => y.fillRect(l[0], l[1], l[2], 1.8));
+                [[140, 104], [148, 108], [84, 106]].forEach(l => y.fillRect(l[0], l[1], 1.6, 5));
+                break;
+            }
+            case 9: // 月とすすき・月見団子
+                C(150, 44, 26);
+                y.lineWidth = 1.6;
+                [[176, 128, 170, 70, 150, 30], [188, 128, 194, 80, 184, 48], [196, 128, 200, 96, 200, 70]].forEach(s => {
+                    branch([s[0], s[1], s[2], s[3], s[4], s[5]], 1.6);
+                    for (let k = 0; k < 7; k++) {
+                        const t = k / 7, px = s[4] + (s[2] - s[4]) * t * .5, py = s[5] + (s[3] - s[5]) * t * .5;
+                        at(px, py, -.6 + (k % 2) * 1.1, 1, () => { y.beginPath(); y.ellipse(0, 0, 1.6, 5, 0, 0, TAU); y.fill(); });
+                    }
+                });
+                y.beginPath(); y.moveTo(96, 128); y.lineTo(100, 116); y.lineTo(132, 116); y.lineTo(136, 128); y.closePath(); y.fill();
+                [[106, 110], [116, 110], [126, 110], [111, 101], [121, 101], [116, 92]].forEach(g => C(g[0], g[1], 5));
+                cut(() => { y.fillRect(96, 115.4, 40, 1.2); [[106, 110], [116, 110], [126, 110], [111, 101], [121, 101], [116, 92]].forEach(g => { y.lineWidth = .8; y.beginPath(); y.arc(g[0], g[1], 5, 0, TAU); y.stroke(); }); });
+                break;
+            case 10: // 紅葉
+                at(150, 66, -.25, 1, () => { maplePath(y, 32); y.fill(); });
+                at(106, 100, .55, 1, () => { maplePath(y, 19); y.fill(); });
+                branch([150, 66, 158, 96, 166, 118], 2); branch([106, 100, 98, 114, 94, 124], 1.6);
+                cut(() => {
+                    y.lineWidth = 1.2;
+                    at(150, 66, -.25, 1, () => { for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; y.beginPath(); y.moveTo(0, 0); y.lineTo(Math.cos(a) * 26, Math.sin(a) * 26); y.stroke(); } });
+                    at(106, 100, .55, 1, () => { for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - Math.PI / 2; y.beginPath(); y.moveTo(0, 0); y.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); y.stroke(); } });
+                });
+                break;
+            case 11: // 銀杏
+                [[152, 70, 30, -.3], [110, 98, 20, .5], [182, 108, 15, -.9]].forEach(g => at(g[0], g[1], g[3], 1, () => {
+                    ginkgoPath(y, g[2]); y.fill();
+                    y.lineWidth = 1.8; y.beginPath(); y.moveTo(0, g[2] * .5); y.lineTo(0, g[2] * 1.15); y.stroke();
+                }));
+                cut(() => [[152, 70, 30, -.3], [110, 98, 20, .5], [182, 108, 15, -.9]].forEach(g => at(g[0], g[1], g[3], 1, () => {
+                    y.lineWidth = .9;
+                    for (let k = -3; k <= 3; k++) { const a = -Math.PI / 2 + k * .32; y.beginPath(); y.moveTo(0, g[2] * .35); y.lineTo(Math.cos(a) * g[2] * .8, Math.sin(a) * g[2] * .8); y.stroke(); }
+                })));
+                break;
+            case 12: { // 聖夜のツリー
+                const tri = (ax, ay, bx, by, cx2, cy2) => { y.beginPath(); y.moveTo(ax, ay); y.lineTo(bx, by); y.lineTo(cx2, cy2); y.closePath(); y.fill(); };
+                tri(160, 24, 138, 58, 182, 58); tri(160, 44, 130, 84, 190, 84); tri(160, 64, 122, 110, 198, 110);
+                y.fillRect(154, 110, 12, 14);
+                y.beginPath();
+                for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.4 : 8, a = -Math.PI / 2 + i * Math.PI / 5; i ? y.lineTo(160 + Math.cos(a) * r, 16 + Math.sin(a) * r) : y.moveTo(160 + Math.cos(a) * r, 16 + Math.sin(a) * r); }
+                y.closePath(); y.fill();
+                y.fillRect(104, 106, 24, 18); y.fillRect(102, 101, 28, 6);
+                cut(() => {
+                    [[152, 50], [170, 74], [144, 96], [178, 100], [160, 86], [150, 70]].forEach(o => C(o[0], o[1], 2.4));
+                    y.lineWidth = 1.1;
+                    y.beginPath(); y.moveTo(142, 64); y.quadraticCurveTo(160, 74, 180, 62); y.stroke();
+                    y.beginPath(); y.moveTo(134, 92); y.quadraticCurveTo(160, 104, 188, 90); y.stroke();
+                    y.fillRect(115, 101, 2, 23); y.fillRect(102, 106.6, 28, 1.2);
+                });
+                break;
+            }
+        }
+    }
+
+    /* ---------- 演出モード（全面 / 上部のみ / OFF） ---------- */
+    const FX_MODES = ['full', 'top', 'off'], FX_LABEL = { full: '全面', top: '上部のみ', off: 'OFF' };
+    function cycleFx() {
+        const next = FX_MODES[(FX_MODES.indexOf(FX.mode()) + 1) % 3];
+        LS.set('cal_fx', next);
+        FX.setMode(next);
+        syncFxUi();
+        toast('演出：' + FX_LABEL[next]);
+    }
+    function syncFxUi() {
+        const md = FX.mode();
+        document.getElementById('fx-btn').innerText = '✦ 演出：' + FX_LABEL[md];
+        document.getElementById('scene').style.display = md === 'full' ? 'block' : 'none';
+    }
+
+    /* ---------- 起動（パスワード画面なし） ---------- */
+    function init() {
+        const saved = LS.get('cal_fx');
+        FX.setMode(FX_MODES.includes(saved) ? saved : (mqCalm.matches ? 'off' : 'full'));
+        applyTheme(curMonth.getMonth() + 1);
+        renderChips();
+        render('in');
+        bindSwipe();
+        renderCouple();
+        openSplash();
+        startSync();
+        // 月初めて開いたときだけテーマ名を表示
+        const ym = `${curMonth.getFullYear()}-${curMonth.getMonth() + 1}`;
+        if (LS.get('cal_theme_seen') !== ym) {
+            LS.set('cal_theme_seen', ym);
+            const T = THEMES[curMonth.getMonth() + 1];
+            setTimeout(() => toast(`今月のテーマ：${T.nm}・${T.kg}`, 2600), 700);
+        }
+    }
+
+    /* ---------- 二人の儀式 ---------- */
+    function renderCouple() {
+        const n = togetherDays();
+        document.getElementById('couple-pill').innerHTML =
+            `<span class="cj">J</span><span class="hb">♥</span><span class="cs">S</span><span>一緒に <b>${n.toLocaleString()}</b> 日目</span>`;
+    }
+    // 1 日の最初に開いたときだけ表示
+    function openSplash() {
+        const k = 'cal_splash_' + todayKey();
+        if (LS.get(k) === '1' || mqCalm.matches) return;
+        LS.set(k, '1');
+        const T = THEMES[new Date().getMonth() + 1], n = togetherDays();
+        document.getElementById('sp-days').innerHTML = `一緒に<b>${n.toLocaleString()}</b>日目`;
+        document.getElementById('sp-kigo').innerText = `${T.nm} ・ ${T.kg}`;
+        const sp = document.getElementById('splash');
+        sp.classList.add('show');
+        sp._h = setTimeout(closeSplash, 2300);
+    }
+    function closeSplash() {
+        const sp = document.getElementById('splash');
+        if (!sp.classList.contains('show') || sp.classList.contains('hide')) return;
+        clearTimeout(sp._h);
+        sp.classList.add('hide');
+        setTimeout(() => { sp.classList.remove('show', 'hide'); FX.hearts(); frogHop(milestone() || 'おかえり〜'); }, 550);
+    }
+    // 100 日ごと・毎年 9/27 の節目
+    function milestone() {
+        const n = togetherDays(), t = new Date(), st = toDate(TOGETHER);
+        if (t.getMonth() === st.getMonth() && t.getDate() === st.getDate()) return `${t.getFullYear() - st.getFullYear()} 周年 おめでとう！`;
+        if (n % 100 === 0) return `${n.toLocaleString()} 日目 おめでとう！`;
+        return '';
+    }
+
+    /* ---------- カエル ---------- */
+    const FROG_LINES = ['けろっ', 'おつかれさま', '今日もいっしょ', 'ふたりで がんばろ', 'のんびりいこう', 'お水のんだ？', 'ゲコゲコ♪', 'いい日になりますように'];
+    function frogHop(say) {
+        const f = document.getElementById('frog');
+        f.classList.remove('hop'); void f.offsetWidth; f.classList.add('hop');
+        if (say) {
+            const b = document.getElementById('frog-say');
+            b.innerText = say; b.classList.add('show');
+            clearTimeout(b._h); b._h = setTimeout(() => b.classList.remove('show'), 2200);
+        }
+    }
+    function frogTap() {
+        frogHop(FROG_LINES[Math.floor(Math.random() * FROG_LINES.length)]);
+        FX.burstAt(document.getElementById('frog'), 'heart');
     }
 
     function startSync() {
         db.ref('calendar').on('value', snap => { cloudData = snap.val() || {}; render(); updateNotice(); if(selDate) show(selDate, true); });
         db.ref('events').on('value', snap => { eventData = snap.val() || {}; updateNotice(); render(); renderEventList(); });
         db.ref('pill').on('value', snap => { pillStart = (snap.val() || {}).start || ""; render(); updateNotice(); if(selDate) renderPill(selDate); });
+    }
+
+    // 横スワイプで月送り
+    function bindSwipe() {
+        const g = document.getElementById('calendar-grid');
+        let sx = 0, sy = 0, st = 0;
+        g.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+        g.addEventListener('touchend', e => {
+            const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+            if (Math.abs(dx) > 50 && Math.abs(dy) < 45 && Date.now() - st < 700) changeMonth(dx < 0 ? 1 : -1);
+        }, { passive: true });
     }
 
     /* ---------- 服藥計算 ---------- */
@@ -371,14 +1123,17 @@
         ['j','c','s'].forEach(type => {
             const box = document.getElementById('chips-' + type);
             box.innerHTML = CHIPS[type].map(t =>
-                `<button class="chip c-${type}" onclick="addRow('${type}','','${t}')">${t}</button>`
+                `<button class="chip c-${type}" onclick="addRow('${type}','','${t}',true)">${t}</button>`
             ).join('');
         });
     }
 
     /* ---------- 月曆 ---------- */
-    function render() {
+    // anim: 'l'（次月）/ 'r'（前月）/ 'in'（起動時）/ 未指定＝アニメなし
+    function render(anim) {
         const grid = document.getElementById('calendar-grid');
+        grid.classList.remove('anim-l', 'anim-r', 'anim-in');
+        if (anim) { void grid.offsetWidth; grid.classList.add('anim-' + anim); }
         grid.innerHTML = WD.map((d, i) => `<div class="weekday ${i===0?'wk-sun':''} ${i===6?'wk-sat':''}">${d}</div>`).join('');
         const y = curMonth.getFullYear(), m = curMonth.getMonth();
         document.getElementById('month-display').innerHTML = `<small>${y}</small>${m + 1}月`;
@@ -390,6 +1145,7 @@
             const s = `${y}-${m+1}-${d}`;
             const cell = document.createElement('div');
             cell.className = 'day-cell';
+            cell.style.setProperty('--i', first + d);
             const wd = new Date(y, m, d).getDay();
             if(wd === 0) cell.classList.add('is-sun');
             if(wd === 6) cell.classList.add('is-sat');
@@ -402,6 +1158,7 @@
             else if(dAt.rainbow) cell.classList.add('hi-rainbow');
             else if(dAt.black) cell.classList.add('hi-black');
             if(s === selDate) cell.classList.add('selected-day');
+            if(s === popKey) { cell.classList.add('sel-pop'); popKey = ""; }
 
             const ev = Object.values(eventData).find(e => { const p = e.date.split('-'); return p[1] == (m+1) && p[2] == d; });
 
@@ -420,12 +1177,12 @@
             cell.innerHTML = `
                 <div class="day-head">
                     <span class="day-num">${d}</span>
-                    ${ev ? `<span class="ev-dot">${ev.type==='anniv'?'🎂':'🔔'}</span>` : ''}
+                    ${ev ? `<span class="ev-dot">${ev.type==='anniv'?'🎂':'🔔'}</span>` : (dAt.c && dAt.c.length ? '<span class="tg-mark">♥</span>' : '')}
                 </div>
                 ${bars ? `<div class="bars">${bars}</div>` : ''}
                 <div class="cell-foot"><span class="foot-icons">${icons}</span>${pillHtml}</div>
             `;
-            cell.onclick = () => { selDate = s; render(); show(s); };
+            cell.onclick = () => { selDate = s; popKey = s; render(); show(s); };
             grid.appendChild(cell);
         }
     }
@@ -440,6 +1197,8 @@
         }).sort((a,b) => a.diff - b.diff).slice(0, 3);
 
         const rows = [];
+        const ms = milestone();
+        if (ms) rows.push(`<div class="notice-row notice-today">💞 ${ms}</div>`);
         if(pillStart) {
             const tk = todayKey(), pn = pillNo(tk);
             if(pn) {
@@ -457,11 +1216,19 @@
                 rows.push(`<div class="notice-row"><span class="notice-pill-warn">💊 1 シート（28錠）終了。次のシートを設定してください</span></div>`);
             }
         }
-        list.forEach(e => rows.push(`<div class="notice-row notice-ev">${e.type==='anniv'?'🎂':'🔔'} ${e.name}<span style="margin-left:auto;">あと <b>${e.diff}</b> 日</span></div>`));
+        list.forEach(e => rows.push(e.diff === 0
+            ? `<div class="notice-row notice-today">${e.type==='anniv'?'🎂':'🔔'} ${e.name}<span style="margin-left:auto;">本日 🎉</span></div>`
+            : `<div class="notice-row notice-ev">${e.type==='anniv'?'🎂':'🔔'} ${e.name}<span style="margin-left:auto;">あと <b>${e.diff}</b> 日</span></div>`));
 
         const bar = document.getElementById('anniv-notice');
         if(rows.length) { bar.innerHTML = rows.join(''); bar.style.display = 'block'; }
         else { bar.style.display = 'none'; }
+
+        // 記念日当日は 1 日 1 回ハート演出
+        if (ms || list.some(e => e.diff === 0 && e.type === 'anniv')) {
+            const k = 'cal_cele_' + todayKey();
+            if (LS.get(k) !== '1') { LS.set(k, '1'); setTimeout(() => FX.hearts(), 700); }
+        }
     }
 
     /* ---------- 服藥面板 ---------- */
@@ -492,7 +1259,12 @@
     function togglePill() {
         if(!selDate || !pillNo(selDate)) return;
         const cur = !!(cloudData[selDate] || {}).pillTaken;
-        db.ref('calendar/' + selDate + '/pillTaken').set(!cur).then(() => toast(cur ? '未服用に戻しました' : '服用を記録しました'));
+        const btn = document.getElementById('pill-btn');
+        db.ref('calendar/' + selDate + '/pillTaken').set(!cur).then(() => {
+            toast(cur ? '未服用に戻しました' : '服用を記録しました');
+            btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
+            if (!cur) { FX.burstAt(btn); frogHop('えらい！'); }
+        });
     }
 
     function startPack() {
@@ -504,13 +1276,15 @@
 
     /* ---------- 日期詳細 ---------- */
     function show(s, soft = false) {
-        document.getElementById('details-panel').style.display = 'block';
+        const panel = document.getElementById('details-panel');
+        panel.style.display = 'block';
         const [y, m, d] = s.split('-').map(Number);
         const dayJP = WD[new Date(y, m-1, d).getDay()];
         document.getElementById('date-label').innerText = `${y}/${String(m).padStart(2,'0')}/${String(d).padStart(2,'0')}（${dayJP}）`;
         const dAt = cloudData[s] || { memo:"" };
         renderPill(s);
         if(!soft) {
+            panel.classList.remove('rise'); void panel.offsetWidth; panel.classList.add('rise');
             const sortL = (l) => (l || []).sort((a,b) => {
                 if(!a.time && !b.time) return 0; if(!a.time) return -1; if(!b.time) return 1; return a.time.localeCompare(b.time);
             });
@@ -531,6 +1305,13 @@
         }
     }
 
+    // 状態ボタン：ポップ＋💞 ON 時はハートが弾ける
+    function tgl(btn, cls) {
+        btn.classList.toggle(cls);
+        btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop');
+        if (cls === 'active-heart' && btn.classList.contains(cls)) FX.burstAt(btn, 'heart');
+    }
+
     function getPHX(t) {
         if(!t || !selDate) return "";
         const p = t.split(':');
@@ -546,9 +1327,9 @@
         else { box.style.display = 'none'; }
     }
 
-    function addRow(type, time="", text="") {
+    function addRow(type, time="", text="", isNew=false) {
         const div = document.createElement('div');
-        div.className = 'task-row row-' + type;
+        div.className = 'task-row row-' + type + (isNew ? ' new' : '');
         div.innerHTML =
             `<div class="input-group">
                 <input type="time" class="time-in t-time" value="${time}" oninput="updPHX(this)">
@@ -558,7 +1339,7 @@
              <button class="btn-del" onclick="this.parentElement.remove()">🗑️</button>`;
         document.getElementById(type + '-tasks').appendChild(div);
     }
-    function addRRow(type) { addRow(type, "", ""); }
+    function addRRow(type) { addRow(type, "", "", true); }
 
     function save() {
         const getT = (id) => Array.from(document.getElementById(id).querySelectorAll('.task-row'))
@@ -580,18 +1361,39 @@
         // 中身が何もない日はノードごと削除（空ノードの再発を防ぐ）
         const hasContent = dAt.j.length || dAt.s.length || dAt.c.length || dAt.memo ||
                            dAt.red || dAt.rainbow || dAt.black || dAt.business || dAt.racing || dAt.heart || dAt.pillTaken;
-        db.ref('calendar/' + selDate).set(hasContent ? dAt : null).then(() => toast('更新しました'));
+        const btn = document.getElementById('submit-btn');
+        db.ref('calendar/' + selDate).set(hasContent ? dAt : null).then(() => {
+            toast('更新しました');
+            FX.burstAt(btn);
+            btn.classList.add('done'); btn.innerText = '✓ 更新しました';
+            frogHop(dAt.c.length ? 'いっしょの予定だね♪' : 'メモしたよ');
+            clearTimeout(btn._h); btn._h = setTimeout(() => { btn.classList.remove('done'); btn.innerText = '日程を更新'; }, 1300);
+        });
+    }
+
+    function setMonth(dt, anim) {
+        const prev = themeMonth;
+        curMonth = dt;
+        const mm = curMonth.getMonth() + 1;
+        if (mm !== prev) {
+            applyTheme(mm);
+            const w = document.getElementById('month-wrap');
+            w.classList.remove('flip'); void w.offsetWidth; w.classList.add('flip');
+        }
+        render(anim);
     }
 
     function goToday() {
-        curMonth = new Date();
-        selDate = todayKey();
-        render(); show(selDate);
+        const now = new Date();
+        const dir = (now.getFullYear() * 12 + now.getMonth()) - (curMonth.getFullYear() * 12 + curMonth.getMonth());
+        selDate = todayKey(); popKey = selDate;
+        setMonth(new Date(now.getFullYear(), now.getMonth(), 1), dir > 0 ? 'l' : dir < 0 ? 'r' : undefined);
+        show(selDate);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function openFull(id) { document.getElementById('screen-' + id).style.display = 'block'; }
-    function closeFull(id) { document.getElementById('screen-' + id).style.display = 'none'; }
+    function openFull(id) { document.getElementById('screen-' + id).classList.add('open'); }
+    function closeFull(id) { document.getElementById('screen-' + id).classList.remove('open'); }
 
     function addEvent() {
         const date = document.getElementById('ev-date').value, name = document.getElementById('ev-name').value;
@@ -609,7 +1411,14 @@
         });
     }
 
-    function changeMonth(n) { curMonth.setMonth(curMonth.getMonth() + n); render(); }
+    // 31日などで setMonth がずれないよう、常に 1 日基準で月送り
+    function changeMonth(n) {
+        setMonth(new Date(curMonth.getFullYear(), curMonth.getMonth() + n, 1), n > 0 ? 'l' : 'r');
+    }
+
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderCouple(); openSplash(); } });
+
+    init();
 </script>
 </body>
 </html>
